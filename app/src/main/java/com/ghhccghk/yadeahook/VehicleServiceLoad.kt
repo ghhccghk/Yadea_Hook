@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.IntentFilter
 import android.util.Log
 import androidx.core.content.ContextCompat
-import io.github.libxposed.api.XposedModule
 import com.ghhccghk.yadeahook.hooks.BleAuthCaptureHook
 import com.ghhccghk.yadeahook.hooks.BleConnectStateHook
 import com.ghhccghk.yadeahook.hooks.CredentialExtractHook
 import com.ghhccghk.yadeahook.hooks.LoginCaptureHook
+import com.ghhccghk.yadeahook.hooks.MallProfileUiHook
 import com.ghhccghk.yadeahook.hooks.NaviLyricHook
 import com.ghhccghk.yadeahook.hooks.NaviScreenCaptureHook
 import com.ghhccghk.yadeahook.hooks.ScooterStatusHook
@@ -20,6 +20,7 @@ import com.ghhccghk.yadeahook.hooks.VehicleStatusHook
 import com.ghhccghk.yadeahook.hooks.YadeaBleBusinessHook
 import com.ghhccghk.yadeahook.provider.HookLogger
 import com.ghhccghk.yadeahook.settings.HookLogSettings
+import io.github.libxposed.api.XposedModule
 import io.github.lingqiqi5211.ezhooktool.core.loadClassOrNull
 
 object VehicleServiceLoad {
@@ -64,6 +65,7 @@ object VehicleServiceLoad {
             YadeaBleBusinessHook(),
             CredentialExtractHook(),
             LoginCaptureHook(),
+            MallProfileUiHook(),
             SpeedAlertHook(),
             NaviLyricHook(module),
             NaviScreenCaptureHook()
