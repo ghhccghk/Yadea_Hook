@@ -18,7 +18,7 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 Single module `:app`. Source files under `app/src/main/java/com/ghhccghk/yadeahook/`:
 
 - `MainHook.kt` — Xposed module entry. Extends `XposedModule`. Handles 360加固壳 and delegates to `VehicleServiceLoad`.
-- `BaseHook.kt` — 抽象基类，提供 `safeHook()`、`logHook()`、`getFieldValue()`、`dumpFields()`、`parseTtpInfo()` 等工具方法。
+- `BaseHook.kt` — 抽象基类，提供 `safeHook()`、`logHook()`、`logcat()` 和字段读取等工具方法。
 - `VehicleServiceLoad.kt` — 协调器，管理所有 hook 的注册和类查找。
 - `VehicleStatusStore.kt` — 全局车辆状态存储，数据变化时通过广播发送 JSON。
 - `VehicleController.kt` — 车辆控制命令发送器，反射调用 companion 方法。
@@ -26,8 +26,12 @@ Single module `:app`. Source files under `app/src/main/java/com/ghhccghk/yadeaho
 - `hooks/VehicleControlHook.kt` — Companion 方法监控 hook。
 - `hooks/VehicleStatusHook.kt` — 电动车状态 hook（TtpInfo 字段读取）。
 - `hooks/ScooterStatusHook.kt` — 滑板车状态 hook（TtpInfo 字段读取）。
-- `hooks/ScooterStatusInfoHook.kt` — 滑板车状态 hook（精确匹配 `G(ScooterStatusInfo, TtpInfo)` 方法）。
-- `provider/HookLogger.kt` — 日志工具，通过广播发送 hook 事件。
+- `hooks/VehicleDataReadHook.kt` — 车辆数据读取 Hook。
+- `hooks/VehicleServiceOnNotifyDataCallBackHook.kt` — 蓝牙通知 Hook。
+- `hooks/SpeedAlertHook.kt` — 速度警报 Hook。
+- `provider/HookLogger.kt` — 在目标进程读取 Hook 日志开关，向 Logcat 写入日志并通过广播发给模块日志页。
+- `settings/HookLogSettings.kt` — 定义 Hook 类与远程设置键的映射。
+- `ui/HookLogSettingsSection.kt` — 设置页中的 Hook 日志总开关和类开关。
 - `ui/LogScreen.kt` — Compose 日志界面，显示 hook 日志和 TtpInfo 数据面板。
 - `ui/LogReceiver.kt` — 日志广播接收器。
 - `MainActivity.kt` — Compose UI 入口，`NavigationSuiteScaffold` 导航。
@@ -47,6 +51,7 @@ Single module `:app`. Source files under `app/src/main/java/com/ghhccghk/yadeaho
 | `SuperLyricApi` (v3.7) | 从 SuperLyric 服务接收实时歌词、逐字时间、翻译和播放进度 |
 | `lyrics-ui` / `lyrics-core` (v1.0.19 / v0.4.5) | Accompanist Lyrics 的 `KaraokeLineText`、`SyncedLineText` 和歌词模型 |
 | `hiddenapibypass` (v6.1) | SuperLyric/Compose 相关隐藏 API 兼容 |
+| `meowui-xposed` (v0.1.5) | Compose 设置界面和 libxposed 远程设置 |
 
 ## Xposed Module Conventions
 
@@ -113,17 +118,21 @@ MainHook → VehicleServiceLoad.initHooks(context)
 ## Hook 架构
 
 ```
-MainHook → VehicleServiceLoad.initHooks(context)
+MainHook → VehicleServiceLoad.initHooks(context, module)
   → 进程检查: 只在 com.yadea.smartmoto 主进程初始化
-  → BleConnectStateHook.init(classLoader, context)
-  → VehicleControlHook.init(classLoader, context)
-  → VehicleStatusHook.init(classLoader, context)
-  → ScooterStatusHook.init(classLoader, context)
-  → ScooterStatusInfoHook.init(classLoader, context)
+  → HookLogger.start(remotePreferences)
+  → 逐个调用 Hook 的 init(classLoader, context)
 ```
 
 每个 hook 继承 `BaseHook`，实现 `init(classLoader, context)`。
 类查找使用 `loadClassOrNull()` 按全限定名直接加载（360加固壳下 `findClassIf` 的 `simpleName` 搜索不可用）。
+
+## Hook 类日志
+
+- 模块 App 中打开 **设置 → Hook 日志 → 按 Hook 类选择**。总开关和各类开关默认开启。关闭总开关后会保留各类选择，重新开启时恢复输出。未登记单独开关的 Hook 类由「其余 Hook 类」控制。
+- 向 `BaseHook` 构造函数传入对应的 `HookLogSource` 即可绑定类开关。现有设置键用于读取已保存的选择，调整界面标题时保留键名。
+- 在 Hook 类内用 `logHook(tag, message)` 同时输出到 Logcat 和模块日志页，用 `logcat { Log.d(...) }` 仅输出到 Logcat。反射、字段转储等开销较大的日志用 `logHook(tag) { ... }`，关闭时会跳过消息构造。
+- 开关使用 libxposed 的 `yadeahook_log_settings` 远程设置组。`VehicleServiceLoad` 在注册 Hook 前启动监听，热重载时注销监听。日志开关只作用于上述日志入口，车辆状态广播等业务事件有各自的发送路径。
 
 ## VehicleService 类结构
 
@@ -239,7 +248,7 @@ method.createHook {
 
 ## Build Config Notes
 
-- **AGP 9.4.1**, Kotlin 2.4.10, Gradle 9.7.1；daemon JVM 为 Java 21
+- AGP 9.5.0，Kotlin 2.4.21，Gradle 9.7.1，Gradle daemon 使用 Java 21。
 - `compileSdk` uses the `release(37)` syntax with `minorApiLevel = 1` — non-standard, don't flatten to a plain int.
 - Configuration cache enabled (`org.gradle.configuration-cache=true`).
 - `local.properties` is gitignored and auto-generated — contains `sdk.dir` path. Don't commit it.
@@ -260,7 +269,13 @@ Home tab shows:
 
 ## Testing
 
-Only placeholder tests exist (`ExampleUnitTest.kt`, `ExampleInstrumentedTest.kt`). No custom test fixtures or snapshot workflows.
+单元测试覆盖 Hook 日志开关、歌词帧时序和设置仓库。修改 Hook 日志后运行以下命令。
+
+```bash
+./gradlew :app:compileDebugKotlin :app:assembleDebug :app:testDebugUnitTest
+```
+
+真机验证时，启用 LSPosed 模块并打开雅迪智行。保持目标 App 运行，在模块设置里切换一个 Hook 类，然后再次触发该类的回调。查看 Logcat 中 `YadeaHook` 标签和模块日志页是否随开关增减新条目。再切换总开关，确认各类选择保留。
 
 修改投屏歌词后至少运行：
 

@@ -1,13 +1,14 @@
 package com.ghhccghk.yadeahook.hooks
 
 import android.content.Context
+import com.ghhccghk.yadeahook.settings.HookLogSource
 import android.util.Log
 import com.ghhccghk.yadeahook.BaseHook
 import com.ghhccghk.yadeahook.VehicleStatusStore
 import io.github.lingqiqi5211.ezhooktool.core.findAllMethods
 import io.github.lingqiqi5211.ezhooktool.xposed.dsl.createHook
 
-class VehicleDataReadHook : BaseHook() {
+class VehicleDataReadHook : BaseHook(HookLogSource.VEHICLE_DATA) {
     override fun init(classLoader: ClassLoader, context: Context) {
         appContext = context
 
@@ -32,7 +33,7 @@ class VehicleDataReadHook : BaseHook() {
                                 readAllFields(statusBean, data)
                                 if (data.isNotEmpty()) {
                                     VehicleStatusStore.update(data)
-                                    logHook("VehicleData", "[VehicleStatusBean] ${dumpAllFields(statusBean)}")
+                                    logHook("VehicleData") { "[VehicleStatusBean] ${dumpAllFields(statusBean)}" }
                                 }
                             }
                         }
@@ -64,8 +65,9 @@ class VehicleDataReadHook : BaseHook() {
                             }
                         }
                     }
-                    Log.d("VehicleDataRead", "已 hook BleNotifyEntity: $methodName")
-//                    logHook("VehicleData", "已 hook BleNotifyEntity: $methodName")
+                    logcat {
+                        Log.d("VehicleDataRead", "已 hook BleNotifyEntity: $methodName")
+                    }
                 }
             }
         }

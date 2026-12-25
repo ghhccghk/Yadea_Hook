@@ -4,11 +4,12 @@ import android.content.Context
 import android.os.Process
 import android.util.Log
 import com.ghhccghk.yadeahook.provider.HookLogger
+import com.ghhccghk.yadeahook.settings.HookLogSource
 import java.lang.reflect.Executable
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicLong
 
-abstract class BaseHook {
+abstract class BaseHook(private val logSource: HookLogSource = HookLogSource.OTHER) {
     protected val TAG = "YadeaHook"
     protected lateinit var appContext: Context
 
@@ -18,14 +19,26 @@ abstract class BaseHook {
         try {
             block()
         } catch (e: Throwable) {
-            Log.e(TAG, "Hook 失败: $name", e)
-            logHook("Error", "Hook 失败: $name - ${e.message}")
+            logHook("Error", "Hook 失败: $name - ${e.message}", e)
         }
     }
 
-    protected fun logHook(tag: String, message: String) {
-        Log.d(TAG, tag + " " +message)
-        HookLogger.log(appContext, tag, message)
+    protected fun logHook(tag: String, message: String, cause: Throwable? = null) {
+        HookLogger.log(
+            if (::appContext.isInitialized) appContext else null,
+            logSource,
+            tag,
+            message,
+            cause,
+        )
+    }
+
+    protected fun logHook(tag: String, message: () -> String) {
+        if (HookLogger.isEnabled(logSource)) logHook(tag, message())
+    }
+
+    protected fun logcat(write: () -> Unit) {
+        if (HookLogger.isEnabled(logSource)) write()
     }
 
     /**
@@ -39,6 +52,7 @@ abstract class BaseHook {
         runtimeClass: String? = null,
         vararg fields: Pair<String, Any?>
     ) {
+        if (!HookLogger.isEnabled(logSource)) return
         try {
             val seq = captureSequence.incrementAndGet()
             val details = fields.joinToString("") { (key, value) ->
@@ -59,7 +73,9 @@ abstract class BaseHook {
             }
             logHook("YADEA_CAP", message)
         } catch (e: Throwable) {
-            Log.e(TAG, "抓包日志失败: $hookClass#$method", e)
+            logcat {
+                Log.e(TAG, "抓包日志失败: $hookClass#$method", e)
+            }
         }
     }
 
@@ -75,7 +91,9 @@ abstract class BaseHook {
     }
 
     protected fun captureError(hookClass: String, method: String, throwable: Throwable) {
-        Log.e(TAG, "抓包 Hook 异常: $hookClass#$method", throwable)
+        logcat {
+            Log.e(TAG, "抓包 Hook 异常: $hookClass#$method", throwable)
+        }
         captureLog(
             hookClass = hookClass,
             event = "ERROR",

@@ -1,6 +1,7 @@
 package com.ghhccghk.yadeahook.hooks
 
 import android.content.Context
+import com.ghhccghk.yadeahook.settings.HookLogSource
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,7 +25,7 @@ import java.util.WeakHashMap
  * 在 after 中拿到返回的 Bitmap，逐个调用已注册的 overlayRenderer 在其上叠加绘制，
  * 最后通过 param.result 写回。
  */
-class NaviScreenCaptureHook : BaseHook() {
+class NaviScreenCaptureHook : BaseHook(HookLogSource.NAVI_CAPTURE) {
 
     /** 叠加绘制器列表，按注册顺序执行。 */
     private val overlayRenderers = mutableListOf<(Canvas, Bitmap) -> Unit>()

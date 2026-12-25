@@ -1,6 +1,7 @@
 package com.ghhccghk.yadeahook.hooks
 
 import android.content.Context
+import com.ghhccghk.yadeahook.settings.HookLogSource
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import com.ghhccghk.yadeahook.BaseHook
@@ -10,7 +11,7 @@ import com.ghhccghk.yadeahook.VehicleServiceLoad
 import io.github.lingqiqi5211.ezhooktool.core.findAllMethods
 import io.github.lingqiqi5211.ezhooktool.xposed.dsl.createHook
 
-class VehicleControlHook : BaseHook() {
+class VehicleControlHook : BaseHook(HookLogSource.VEHICLE_CONTROL) {
     override fun init(classLoader: ClassLoader, context: Context) {
         appContext = context
         val companion = VehicleServiceLoad.findCompanion(classLoader) ?: run {

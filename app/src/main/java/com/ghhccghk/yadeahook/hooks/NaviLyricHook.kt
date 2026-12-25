@@ -2,6 +2,7 @@ package com.ghhccghk.yadeahook.hooks
 
 import android.app.Activity
 import android.content.Context
+import com.ghhccghk.yadeahook.settings.HookLogSource
 import com.ghhccghk.yadeahook.BaseHook
 import com.ghhccghk.yadeahook.lyrics.LyricOverlayController
 import io.github.libxposed.api.XposedModule
@@ -14,7 +15,7 @@ import io.github.lingqiqi5211.ezhooktool.xposed.dsl.createHook
  */
 class NaviLyricHook(
     private val module: XposedModule,
-) : BaseHook() {
+) : BaseHook(HookLogSource.NAVI_LYRIC) {
     companion object {
         fun shutdown() {
             LyricOverlayController.shutdown()

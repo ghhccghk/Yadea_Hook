@@ -18,6 +18,8 @@ import com.ghhccghk.yadeahook.hooks.VehicleDataReadHook
 import com.ghhccghk.yadeahook.hooks.VehicleServiceOnNotifyDataCallBackHook
 import com.ghhccghk.yadeahook.hooks.VehicleStatusHook
 import com.ghhccghk.yadeahook.hooks.YadeaBleBusinessHook
+import com.ghhccghk.yadeahook.provider.HookLogger
+import com.ghhccghk.yadeahook.settings.HookLogSettings
 import io.github.lingqiqi5211.ezhooktool.core.loadClassOrNull
 
 object VehicleServiceLoad {
@@ -38,6 +40,12 @@ object VehicleServiceLoad {
         if (processName != TARGET_PACKAGE) {
             Log.d(TAG, "跳过子进程: $processName")
             return
+        }
+
+        try {
+            HookLogger.start(module.getRemotePreferences(HookLogSettings.PREFERENCE_NAME))
+        } catch (cause: Exception) {
+            Log.w(TAG, "监听 Hook 日志设置失败", cause)
         }
 
         val cl = context.classLoader
@@ -90,6 +98,8 @@ object VehicleServiceLoad {
             NaviLyricHook.shutdown()
         } catch (cause: Throwable) {
             Log.w(TAG, "停止歌词设置资源失败", cause)
+        } finally {
+            HookLogger.stop()
         }
     }
 

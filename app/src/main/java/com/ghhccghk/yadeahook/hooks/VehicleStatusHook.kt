@@ -1,13 +1,14 @@
 package com.ghhccghk.yadeahook.hooks
 
 import android.content.Context
+import com.ghhccghk.yadeahook.settings.HookLogSource
 import com.ghhccghk.yadeahook.BaseHook
 import com.ghhccghk.yadeahook.VehicleServiceLoad
 import com.ghhccghk.yadeahook.VehicleStatusStore
 import io.github.lingqiqi5211.ezhooktool.core.findMethod
 import io.github.lingqiqi5211.ezhooktool.xposed.dsl.createHook
 
-class VehicleStatusHook : BaseHook() {
+class VehicleStatusHook : BaseHook(HookLogSource.VEHICLE_STATUS) {
     override fun init(classLoader: ClassLoader, context: Context) {
         appContext = context
         val vehicleService = VehicleServiceLoad.findVehicleService(classLoader) ?: run {
@@ -35,7 +36,9 @@ class VehicleStatusHook : BaseHook() {
                         ttpObj.getFieldValue("currentTripValue")?.let { data["TRIP 当前值"] = "$it" }
                         if (data.isNotEmpty()) {
 //                            VehicleStatusStore.update(data)
-                            logHook("Vehicle", data.entries.joinToString(", ") { "${it.key}: ${it.value}" })
+                            logHook("Vehicle") {
+                                data.entries.joinToString(", ") { "${it.key}: ${it.value}" }
+                            }
                         }
                     }
                 }
