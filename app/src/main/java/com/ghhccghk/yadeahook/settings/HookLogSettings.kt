@@ -17,6 +17,8 @@ enum class HookLogSource(keyName: String, internal val title: String) {
     SPEED_ALERT("speed_alert", "SpeedAlertHook"),
     NAVI_LYRIC("navi_lyric", "NaviLyricHook"),
     NAVI_CAPTURE("navi_capture", "NaviScreenCaptureHook"),
+    THEME_NIGHT("theme_night", "SystemNightModeHook"),
+    CUSTOM_SKIN("custom_skin", "CustomSkinHook"),
     OTHER("other", "其余 Hook 类");
 
     internal val key = PreferenceKey.boolean(keyName, true)

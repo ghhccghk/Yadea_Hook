@@ -27,12 +27,22 @@ class YadeaSettingsRepositoryTest {
         val repository = YadeaSettingsRepository(InMemoryPreferenceStore())
 
         assertEquals(OverlaySettings(), repository.readOverlaySettings())
+        assertEquals(SkinSettings(), repository.readSkinSettings())
+        assertFalse(repository.readFollowSystemNightMode())
         assertEquals("yadeahook_settings", YadeaSettingsKeys.PREFERENCE_NAME)
     }
 
     @Test
     fun sharedKeysHaveUniqueNamesMatchingTheirTypesAndDefaults() {
         val names = mutableSetOf<String>()
+        val keys = YadeaSettingsKeys
+        assertKey(names, keys.followSystemNightMode, keys.FOLLOW_SYSTEM_NIGHT_MODE, PreferenceType.Boolean, false)
+        assertKey(names, keys.customSkinEnabled, keys.CUSTOM_SKIN_ENABLED, PreferenceType.Boolean, false)
+        assertKey(names, keys.customSkinDynamicImages, keys.CUSTOM_SKIN_DYNAMIC_IMAGES, PreferenceType.Boolean, false)
+        assertKey(names, keys.customSkinLightToken, keys.CUSTOM_SKIN_LIGHT_TOKEN, PreferenceType.String, "")
+        assertKey(names, keys.customSkinDarkToken, keys.CUSTOM_SKIN_DARK_TOKEN, PreferenceType.String, "")
+        assertKey(names, keys.customSkinLightUri, keys.CUSTOM_SKIN_LIGHT_URI, PreferenceType.String, "")
+        assertKey(names, keys.customSkinDarkUri, keys.CUSTOM_SKIN_DARK_URI, PreferenceType.String, "")
         assertKey(
             names,
             YadeaSettingsKeys.overlayEnabled,

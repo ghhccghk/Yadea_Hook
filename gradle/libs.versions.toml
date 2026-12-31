@@ -24,6 +24,7 @@ androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = 
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuixIcons" }
 xpoesdapi = { module = "io.github.libxposed:api", version.ref = "xpoesdapi" }
+xposed-service = { module = "io.github.libxposed:service", version.ref = "xpoesdapi" }
 ezhooktool-core = { module = "io.github.lingqiqi5211.ezhooktool:core", version.ref = "ezHookToolVersion" }
 ezhooktool-hook-xposed-x102 = { module = "io.github.lingqiqi5211.ezhooktool:hook-xposed-102", version.ref = "ezHookToolVersion" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

@@ -1,14 +1,23 @@
 package com.ghhccghk.yadeahook.settings
 
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import com.ghhccghk.yadeahook.skin.SkinFiles
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceConnectionState
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
+import io.github.lingqiqi5211.meowui.libxposed.MeowXposedService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Typed access to the first lyric-overlay settings batch.
@@ -38,6 +47,93 @@ class YadeaSettingsRepository(
         widthRatio = readFloat(YadeaSettingsKeys.overlayWidthRatio, OverlaySettingSpecs.widthRatio),
         frameRate = readFloat(YadeaSettingsKeys.overlayFrameRate, OverlaySettingSpecs.frameRate),
     )
+
+    fun readFollowSystemNightMode(): Boolean = readBoolean(YadeaSettingsKeys.followSystemNightMode)
+
+    internal suspend fun publishSkin(dark: Boolean, slot: SkinSlot?, file: File?) = withContext(Dispatchers.IO) {
+        val service = MeowXposedService.current ?: error("未连接远程设置，修改未保存")
+        if (slot != null) {
+            requireNotNull(file)
+            val name = SkinFiles.remoteName(slot.token)
+            val defined = name in service.listRemoteFiles()
+            // A content-addressed file is immutable once published. If a previous write was
+            // interrupted, verify its contents before deciding whether to replace it.
+            val valid = defined && SkinFiles.matchesRemote(service.openRemoteFile(name), slot.token)
+            if (!valid) {
+                ParcelFileDescriptor.AutoCloseOutputStream(service.openRemoteFile(name)).use { output ->
+                    Os.ftruncate(output.fd, 0)
+                    file.inputStream().use { it.copyTo(output) }
+                    output.fd.sync()
+                }
+            }
+        }
+        val keys = YadeaSettingsKeys
+        val tokenKey = if (dark) keys.customSkinDarkToken else keys.customSkinLightToken
+        val uriKey = if (dark) keys.customSkinDarkUri else keys.customSkinLightUri
+        val saved = service.getRemotePreferences(keys.PREFERENCE_NAME).edit()
+            .putString(tokenKey.name, slot?.token.orEmpty())
+            .putString(uriKey.name, slot?.uri.orEmpty())
+            .commit()
+        check(saved) { "保存皮肤设置失败" }
+    }
+
+    fun observeFollowSystemNightMode(): Flow<Boolean> =
+        observeBoolean(YadeaSettingsKeys.followSystemNightMode, BooleanSettingSpec(false))
+
+    fun readSkinSettings(): SkinSettings = SkinSettings(
+        enabled = readBoolean(YadeaSettingsKeys.customSkinEnabled),
+        lightToken = SkinSettings.normalizeToken(readString(YadeaSettingsKeys.customSkinLightToken)),
+        darkToken = SkinSettings.normalizeToken(readString(YadeaSettingsKeys.customSkinDarkToken)),
+        lightUri = SkinSettings.normalizeUri(readString(YadeaSettingsKeys.customSkinLightUri)),
+        darkUri = SkinSettings.normalizeUri(readString(YadeaSettingsKeys.customSkinDarkUri)),
+        dynamicImages = readBoolean(YadeaSettingsKeys.customSkinDynamicImages),
+    )
+
+    fun observeSkinSettings(): Flow<SkinSettings> {
+        if (store is RemoteSharedPreferencesStore) {
+            val keys = YadeaSettingsKeys
+            return store.observeChanges(setOf(
+                keys.CUSTOM_SKIN_ENABLED,
+                keys.CUSTOM_SKIN_LIGHT_TOKEN,
+                keys.CUSTOM_SKIN_LIGHT_URI,
+                keys.CUSTOM_SKIN_DARK_TOKEN,
+                keys.CUSTOM_SKIN_DARK_URI,
+                keys.CUSTOM_SKIN_DYNAMIC_IMAGES,
+            )).map { readSkinSettings() }.distinctUntilChanged()
+        }
+        val lightSlot = combine(
+            observeBoolean(YadeaSettingsKeys.customSkinEnabled, BooleanSettingSpec(false)),
+            observeString(YadeaSettingsKeys.customSkinLightToken),
+            observeString(YadeaSettingsKeys.customSkinLightUri),
+        ) { enabled, lightToken, lightUri ->
+            LightSkinSlot(
+                enabled,
+                SkinSettings.normalizeToken(lightToken),
+                SkinSettings.normalizeUri(lightUri),
+            )
+        }
+        val darkSlot = combine(
+            observeString(YadeaSettingsKeys.customSkinDarkToken),
+            observeString(YadeaSettingsKeys.customSkinDarkUri),
+            observeBoolean(YadeaSettingsKeys.customSkinDynamicImages, BooleanSettingSpec(false)),
+        ) { darkToken, darkUri, dynamicImages ->
+            DarkSkinSlot(
+                SkinSettings.normalizeToken(darkToken),
+                SkinSettings.normalizeUri(darkUri),
+                dynamicImages,
+            )
+        }
+        return combine(lightSlot, darkSlot) { light, dark ->
+            SkinSettings(
+                enabled = light.enabled,
+                lightToken = light.lightToken,
+                darkToken = dark.darkToken,
+                lightUri = light.lightUri,
+                darkUri = dark.darkUri,
+                dynamicImages = dark.dynamicImages,
+            )
+        }
+    }
 
     fun observeOverlaySettings(): Flow<OverlaySettings> {
         val flags = combine(
@@ -125,6 +221,15 @@ class YadeaSettingsRepository(
         spec.defaultValue
     }
 
+    private fun readString(key: PreferenceKey<String>): String = try {
+        store.read(key)
+    } catch (cause: Throwable) {
+        key.defaultValue
+    }
+
+    private fun observeString(key: PreferenceKey<String>): Flow<String> =
+        safeObserve(key, key.defaultValue) { it }
+
     private fun observeBoolean(
         key: PreferenceKey<Boolean>,
         spec: BooleanSettingSpec,
@@ -156,6 +261,22 @@ class YadeaSettingsRepository(
         key: PreferenceKey<T>,
         value: T,
     ): T {
+        val rawString = value as? String
+        if (rawString != null) {
+            val normalized = when (key.name) {
+                YadeaSettingsKeys.CUSTOM_SKIN_LIGHT_TOKEN,
+                YadeaSettingsKeys.CUSTOM_SKIN_DARK_TOKEN ->
+                    SkinSettings.normalizeToken(rawString)
+
+                YadeaSettingsKeys.CUSTOM_SKIN_LIGHT_URI,
+                YadeaSettingsKeys.CUSTOM_SKIN_DARK_URI ->
+                    SkinSettings.normalizeUri(rawString)
+
+                else -> return value
+            }
+            return normalized as T
+        }
+
         val spec = floatSpecFor(key.name) ?: return value
         val rawValue = value as? Float ?: return value
         return spec.normalize(rawValue) as T
@@ -172,6 +293,18 @@ class YadeaSettingsRepository(
         YadeaSettingsKeys.OVERLAY_FRAME_RATE -> OverlaySettingSpecs.frameRate
         else -> null
     }
+
+    private data class LightSkinSlot(
+        val enabled: Boolean,
+        val lightToken: String,
+        val lightUri: String,
+    )
+
+    private data class DarkSkinSlot(
+        val darkToken: String,
+        val darkUri: String,
+        val dynamicImages: Boolean,
+    )
 
     private data class BooleanSettings(
         val enabled: Boolean,

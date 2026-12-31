@@ -18,6 +18,15 @@ object YadeaSettingsKeys {
     const val OVERLAY_WIDTH_RATIO = "overlay_width_ratio"
     const val OVERLAY_FRAME_RATE = "overlay_frame_rate"
 
+    const val FOLLOW_SYSTEM_NIGHT_MODE = "follow_system_night_mode"
+
+    const val CUSTOM_SKIN_ENABLED = "custom_skin_enabled"
+    const val CUSTOM_SKIN_LIGHT_TOKEN = "custom_skin_light_token"
+    const val CUSTOM_SKIN_DARK_TOKEN = "custom_skin_dark_token"
+    const val CUSTOM_SKIN_LIGHT_URI = "custom_skin_light_uri"
+    const val CUSTOM_SKIN_DARK_URI = "custom_skin_dark_uri"
+    const val CUSTOM_SKIN_DYNAMIC_IMAGES = "custom_skin_dynamic_images"
+
     val overlayEnabled = PreferenceKey.boolean(
         OVERLAY_ENABLED,
         OverlaySettingSpecs.enabled.defaultValue,
@@ -62,4 +71,15 @@ object YadeaSettingsKeys {
         OVERLAY_FRAME_RATE,
         OverlaySettingSpecs.frameRate.defaultValue,
     )
+
+    /** 默认关闭：开启后才由 SystemNightModeHook 强制跟随 Android 系统深浅色。 */
+    val followSystemNightMode = PreferenceKey.boolean(FOLLOW_SYSTEM_NIGHT_MODE, false)
+
+    /** 默认关闭：开启后由 CustomSkinHook 用导入的皮肤覆盖主题封面。 */
+    val customSkinEnabled = PreferenceKey.boolean(CUSTOM_SKIN_ENABLED, false)
+    val customSkinLightToken = PreferenceKey.string(CUSTOM_SKIN_LIGHT_TOKEN, "")
+    val customSkinDarkToken = PreferenceKey.string(CUSTOM_SKIN_DARK_TOKEN, "")
+    val customSkinLightUri = PreferenceKey.string(CUSTOM_SKIN_LIGHT_URI, "")
+    val customSkinDarkUri = PreferenceKey.string(CUSTOM_SKIN_DARK_URI, "")
+    val customSkinDynamicImages = PreferenceKey.boolean(CUSTOM_SKIN_DYNAMIC_IMAGES, false)
 }

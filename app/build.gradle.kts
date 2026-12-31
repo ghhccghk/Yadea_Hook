@@ -75,6 +75,7 @@ dependencies {
     }
     implementation(libs.hiddenapibypass)
     implementation(libs.meowui.xposed)
+    implementation(libs.xposed.service)
 
     // 如果你的模块直接使用 Xposed / libxposed 的类型，
     // 还需要额外声明对应运行时 API。

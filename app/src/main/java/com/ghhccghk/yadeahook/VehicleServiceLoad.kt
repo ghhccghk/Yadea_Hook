@@ -7,12 +7,14 @@ import androidx.core.content.ContextCompat
 import com.ghhccghk.yadeahook.hooks.BleAuthCaptureHook
 import com.ghhccghk.yadeahook.hooks.BleConnectStateHook
 import com.ghhccghk.yadeahook.hooks.CredentialExtractHook
+import com.ghhccghk.yadeahook.hooks.CustomSkinHook
 import com.ghhccghk.yadeahook.hooks.LoginCaptureHook
 import com.ghhccghk.yadeahook.hooks.MallProfileUiHook
 import com.ghhccghk.yadeahook.hooks.NaviLyricHook
 import com.ghhccghk.yadeahook.hooks.NaviScreenCaptureHook
 import com.ghhccghk.yadeahook.hooks.ScooterStatusHook
 import com.ghhccghk.yadeahook.hooks.SpeedAlertHook
+import com.ghhccghk.yadeahook.hooks.SystemNightModeHook
 import com.ghhccghk.yadeahook.hooks.VehicleControlHook
 import com.ghhccghk.yadeahook.hooks.VehicleDataReadHook
 import com.ghhccghk.yadeahook.hooks.VehicleServiceOnNotifyDataCallBackHook
@@ -20,6 +22,9 @@ import com.ghhccghk.yadeahook.hooks.VehicleStatusHook
 import com.ghhccghk.yadeahook.hooks.YadeaBleBusinessHook
 import com.ghhccghk.yadeahook.provider.HookLogger
 import com.ghhccghk.yadeahook.settings.HookLogSettings
+import com.ghhccghk.yadeahook.settings.RemoteSharedPreferencesStore
+import com.ghhccghk.yadeahook.settings.YadeaSettingsKeys
+import com.ghhccghk.yadeahook.settings.YadeaSettingsRepository
 import io.github.libxposed.api.XposedModule
 import io.github.lingqiqi5211.ezhooktool.core.loadClassOrNull
 
@@ -27,6 +32,8 @@ object VehicleServiceLoad {
     private const val TAG = "YadeaHook"
     private const val TARGET_PACKAGE = "com.yadea.smartmoto"
     private const val PKG = "com.yadea.smartmoto.vehicle.service"
+    private var systemNightMode: SystemNightModeHook? = null
+    private var customSkin: CustomSkinHook? = null
     internal var classLoader: ClassLoader? = null
         private set
 
@@ -54,7 +61,19 @@ object VehicleServiceLoad {
         VehicleStatusStore.init(context)
         Log.d(TAG, "开始初始化 VehicleService hooks, classLoader=$cl")
 
-        val hooks = listOf(
+        val appearanceHooks = try {
+            val repository = YadeaSettingsRepository(
+                RemoteSharedPreferencesStore(module.getRemotePreferences(YadeaSettingsKeys.PREFERENCE_NAME)),
+            )
+            val night = SystemNightModeHook(repository).also { systemNightMode = it }
+            val skin = CustomSkinHook(module, repository).also { customSkin = it }
+            listOf(night, skin)
+        } catch (cause: Exception) {
+            Log.w(TAG, "连接外观远程设置失败", cause)
+            emptyList()
+        }
+
+        val hooks = appearanceHooks + listOf(
             BleConnectStateHook(),
             VehicleControlHook(),
             VehicleStatusHook(),
@@ -96,6 +115,10 @@ object VehicleServiceLoad {
 
     /** Stops resources that belong to the current module generation. */
     fun shutdown() {
+        runCatching { customSkin?.shutdown() }.onFailure { Log.w(TAG, "停止皮肤资源失败", it) }
+        runCatching { systemNightMode?.shutdown() }.onFailure { Log.w(TAG, "停止深浅色设置失败", it) }
+        customSkin = null
+        systemNightMode = null
         try {
             NaviLyricHook.shutdown()
         } catch (cause: Throwable) {
