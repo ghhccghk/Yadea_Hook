@@ -9,6 +9,37 @@ import org.junit.Test
 
 class MineNightModeTest {
     @Test
+    fun checksBothContainersAndAllFiveTitlesIndependently() {
+        val day = MineTabPalette(0xffffff, 0, 0x8c8c8e)
+        val night = MineTabPalette(0x1b1c20, 0xffffff, 0x999999)
+        for ((wanted, old) in listOf(day to night, night to day)) {
+            assertFalse(wanted.needsBackground(wanted.background, wanted.background))
+            assertTrue(wanted.needsBackground(old.background, wanted.background))
+            assertTrue(wanted.needsBackground(wanted.background, old.background))
+            assertTrue(wanted.needsBackground(null, null))
+            repeat(5) { index ->
+                val checked = index == 4
+                assertFalse(wanted.needsText(checked, if (checked) wanted.selected else wanted.normal))
+                assertTrue(wanted.needsText(checked, if (checked) old.selected else old.normal))
+            }
+        }
+    }
+
+    @Test
+    fun replacesOnlyAnExactCompleteBundledPair() {
+        fun icons(mode: String) = MineTabIcons(List(5) { "$mode-selected-$it" }, List(5) { "$mode-normal-$it" })
+        val old = icons("dark")
+        val next = icons("light")
+        assertEquals(next, old.replacementFor(old.selected, old.normal, next))
+        assertNull(old.replacementFor(old.selected, old.normal, old))
+        assertNull(old.replacementFor(old.normal, old.selected, next))
+        assertNull(old.replacementFor(old.selected, icons("custom").normal, next))
+        assertNull(old.replacementFor(old.selected, old.normal, next.copy(selected = next.selected.drop(1))))
+        assertNull(old.replacementFor(old.selected, old.normal, next.copy(normal = List(5) { "" })))
+        assertNull(old.replacementFor(null, null, next))
+    }
+
+    @Test
     fun correctsOnlyTheBuiltInSelectorAndKeepsVehicleMetadata() {
         val stale = """{
             "userApplyThemeVo":{"themeType":3,"status":1,"version":7,"themeImageVos":[]},

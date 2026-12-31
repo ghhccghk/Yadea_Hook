@@ -3,7 +3,6 @@ package com.ghhccghk.yadeahook.hooks
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Looper
 import android.view.View
@@ -249,51 +248,87 @@ internal class FlutterNightMode(
         val activity = verify(AppearanceTargets.mineActivity) ?: return
         val helper = verify(AppearanceTargets.mineThemeHelper) ?: return
         val bottom = verify(AppearanceTargets.mainBottomView) ?: return
+        val bar = MineTabBar(bottom, verify(AppearanceTargets.tabNormalItem) ?: return)
+        val styles = MineTabStyle.verify(::verify) ?: return
         val helperInstance = helper.field("a", "Lfj6;")
         val configType = "Lcom/yadea/smartmoto/vehicle/bean/ThemeConfigBean;"
         val cardType = "Lcom/yadea/smartmoto/vehicle/bean/ThemeConfigCard;"
         val toCard = helper.method("l", "($configType)$cardType")
         val notifyMain = activity.method("handleThemeConfig", "($cardType)V").apply { isAccessible = true }
-        val tabContainer = bottom.field("tab_bar_container", "Landroid/view/View;")
-        val pageNavigation = bottom.field("bottom_view", "Lcom/yadea/smartmoto/bottomtab/PageNavigationView;")
-        val dynamicBackground = bottom.field("dynamicTabContainerBg", "Ljava/lang/String;")
         var scopedHost: Activity? = null
         var scopedContext: Context? = null
+        var scopedNight: Boolean? = null
+
+        fun eligible(tabs: View, night: Boolean): Boolean {
+            if (Looper.myLooper() != Looper.getMainLooper()) return false
+            val host = foreground() ?: return false
+            if (!tabs.isAttachedToWindow || tabs.rootView !== host.window.peekDecorView()?.rootView) return false
+            if (scopedHost === host) return scopedNight == night && activeMode() == night
+            return mineSurface?.invoke(host, null) != null && isDefaultTheme() &&
+                styles.supportsDefault() && activeMode() == night
+        }
 
         bottom.method("createThemeAwareContext", "()Landroid/content/Context;").createHook {
             after { param ->
                 safely("Mine bottom tab colors") {
-                    if (param.hasThrowable) return@safely
-                    val host = foreground() ?: return@safely
+                    // updateBottomInfo() makes ten lookups. Only reuse our validated scope;
+                    // standalone host refreshes are checked once at refreshNightUi() exit.
+                    if (param.hasThrowable || scopedContext == null) return@safely
+                    val night = activeMode() ?: return@safely
                     val tabs = param.thisObjectOrNull as? View ?: return@safely
-                    if (!tabs.isAttachedToWindow || tabs.rootView !== host.window.peekDecorView()?.rootView ||
-                        !(dynamicBackground.get(tabs) as? String).isNullOrBlank()) return@safely
-                    if (scopedHost === host) {
-                        scopedContext?.let { param.result = it }
-                    } else {
-                        val night = activeMode() ?: return@safely
-                        if (mineSurface?.invoke(host, null) == null || !isDefaultTheme()) return@safely
-                        param.result = explicitNightContext(tabs.context, night)
-                    }
+                    if (eligible(tabs, night)) param.result = scopedContext
+                }
+            }
+        }
+        bottom.method("updateBottomInfo", AppearanceTargets.BOTTOM_INFO).createHook {
+            intercept { chain ->
+                var icons: MineTabIcons? = null
+                safely("Mine tab icons") {
+                    val night = activeMode() ?: return@safely
+                    val tabs = chain.thisObject as? View ?: return@safely
+                    if (chain.args[2] != 4 || !eligible(tabs, night)) return@safely
+                    val pair = styles.replacement(night, chain.args[0], chain.args[1]) ?: return@safely
+                    if (activeMode() != night || foreground()?.let { mineSurface?.invoke(it, null) } == null) return@safely
+                    icons = pair
+                    report("Mine tab icons: paired dark=$night", null)
+                }
+                val replacement = icons
+                if (replacement == null) chain.proceed() else chain.proceed(arrayOf(
+                    replacement.selected, replacement.normal, chain.args[2], chain.args[3],
+                    chain.args[4], chain.args[5], chain.args[6],
+                ))
+            }
+        }
+        // Both MainActivity theme paths finish with refreshNightUi(). Work after it, not on a timer.
+        bottom.method("refreshNightUi", "()V").createHook {
+            after { param ->
+                safely("Mine tab verification") {
+                    if (param.hasThrowable) return@safely
+                    val night = activeMode() ?: return@safely
+                    val tabs = param.thisObjectOrNull as? View ?: return@safely
+                    if (!eligible(tabs, night)) return@safely
+                    val context = scopedContext ?: explicitNightContext(tabs.context, night)
+                    bar.repair(tabs, context, night)?.let { report("Mine tab check: dark=$night $it", null) }
                 }
             }
         }
         refreshMineTabBar = refresh@{ host, snapshot, night, overrideColors, stillCurrent ->
+            if (!styles.supportsDefault()) return@refresh false
             val card = toCard.invoke(helperInstance.get(null), snapshot)
             if (card == null || !stillCurrent()) return@refresh false
             scopedContext = if (overrideColors) explicitNightContext(host, night) else null
+            scopedNight = night.takeIf { overrideColors }
             scopedHost = host
             try {
                 notifyMain.invoke(host, card)
             } finally {
                 scopedHost = null
                 scopedContext = null
+                scopedNight = null
             }
             safely("Mine bar diagnostics") {
                 val tabs = host.window.peekDecorView()?.findViewOfType(bottom.clazz)
-                fun bg(view: View?) = (view?.background as? ColorDrawable)?.color?.argb() ?: "unknown"
-                report("Mine app tabs: dark=$night container=${bg(tabs?.let { tabContainer.get(it) as? View })}" +
-                    " items=${bg(tabs?.let { pageNavigation.get(it) as? View })}", null)
+                report("Mine app tabs: dark=$night ${tabs?.let(bar::describe) ?: "missing"}", null)
                 logMineWindow(host, night)
             }
             true
@@ -302,7 +337,7 @@ internal class FlutterNightMode(
 
     private fun installMineWindowNav(isDefaultTheme: () -> Boolean) {
         val bar = verify(AppearanceTargets.mineImmersionBar) ?: return
-        val owner = bar.field("mActivity", "Landroid/app/Activity;")
+        val owner = bar.readableField("mActivity", "Landroid/app/Activity;")
         val descriptor = "(I)" + JvmDescriptors.of(bar.clazz)
         val setColor = bar.method("navigationBarColorInt", descriptor)
         bar.method("navigationBarColor", descriptor).createHook {

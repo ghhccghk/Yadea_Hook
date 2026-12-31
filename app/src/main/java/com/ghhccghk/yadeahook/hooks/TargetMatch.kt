@@ -237,6 +237,9 @@ class VerifiedClass internal constructor(
 
     fun field(name: String, descriptor: String): Field =
         fields["$name:$descriptor"] ?: error("未通过指纹校验的字段: ${clazz.name}#$name:$descriptor")
+
+    internal fun readableField(name: String, descriptor: String): Field =
+        field(name, descriptor).apply { isAccessible = true }
 }
 
 /**

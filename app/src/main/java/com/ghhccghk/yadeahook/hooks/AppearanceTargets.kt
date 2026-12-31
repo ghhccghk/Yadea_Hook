@@ -300,6 +300,8 @@ internal object AppearanceTargets {
         methods = mainTabOwner.methods + MethodFingerprint("handleThemeConfig", "($THEME_CARD)V", PRIVATE_FINAL),
     )
 
+    private const val LIST = "Ljava/util/List;"
+    const val BOTTOM_INFO = "($LIST${LIST}I$LIST$LIST$LIST$LIST)V"
     val mainBottomView = ClassFingerprint(
         name = "com.yadea.smartmoto.main.widget.MainBottomView",
         superName = "android.widget.RelativeLayout",
@@ -308,10 +310,30 @@ internal object AppearanceTargets {
             FieldFingerprint("dynamicTabContainerBg", "Ljava/lang/String;", Modifier.PRIVATE),
             FieldFingerprint("tab_bar_container", "Landroid/view/View;", Modifier.PRIVATE),
             FieldFingerprint("bottom_view", "Lcom/yadea/smartmoto/bottomtab/PageNavigationView;", Modifier.PRIVATE),
+            FieldFingerprint("list", LIST, PRIVATE_FINAL),
         ),
         methods = listOf(
             MethodFingerprint("createThemeAwareContext", "()Landroid/content/Context;", PRIVATE_FINAL),
             MethodFingerprint("refreshNightUi", "()V", PUBLIC_FINAL),
+            MethodFingerprint("applyTabContainerBackground", "(Ljava/lang/String;)V", PUBLIC_FINAL),
+            MethodFingerprint("updateBottomInfo", BOTTOM_INFO, PUBLIC_FINAL),
+        ),
+    )
+
+    val tabNormalItem = ClassFingerprint(
+        name = "com.yadea.smartmoto.main.widget.TabNormalItem",
+        superName = "com.yadea.smartmoto.bottomtab.item.BaseTabItem",
+        modifiers = PUBLIC_FINAL,
+        fields = listOf(
+            FieldFingerprint("mTitle", "Landroid/widget/TextView;", PRIVATE_FINAL),
+            FieldFingerprint("mChecked", "Z", Modifier.PRIVATE),
+            FieldFingerprint("mCheckUrl", "Ljava/lang/String;", Modifier.PRIVATE),
+        ),
+        methods = listOf(
+            MethodFingerprint("getTabId", "()I", PUBLIC_FINAL),
+            MethodFingerprint("setTextDefaultColor", "(I)V", PUBLIC_FINAL),
+            MethodFingerprint("setTextCheckedColor", "(I)V", PUBLIC_FINAL),
+            MethodFingerprint("setSelectedDrawable", "(Landroid/graphics/drawable/Drawable;)V", PUBLIC),
         ),
     )
 
@@ -370,6 +392,51 @@ internal object AppearanceTargets {
         modifiers = PUBLIC_FINAL,
         fields = listOf(FieldFingerprint("a", DYNAMIC_THEME, PUBLIC_STATIC_FINAL)),
         methods = listOf(MethodFingerprint("A", "()$SCAN_AVAILABILITY", PUBLIC_FINAL)),
+    )
+
+    const val STYLE_MODE = "Lcom/yadea/smartmoto/vehicle/lovacar/theme/StyleConfigMode;"
+    const val MODE_FACTORY = "Lcom/yadea/smartmoto/vehicle/lovacar/theme/StyleConfigMode\$a;"
+    const val STYLE_PATH = "(${STYLE_MODE}Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;"
+
+    val tabStyles = dynamicThemeManager.copy(
+        methods = dynamicThemeManager.methods + listOf(
+            MethodFingerprint("v", "()$STYLE_MODE", PUBLIC_FINAL),
+            MethodFingerprint("E", "()Z", PUBLIC_FINAL),
+            MethodFingerprint("L", "(Ljava/lang/String;)Lfa1;", PUBLIC_FINAL),
+        ),
+    )
+    val styleMode = ClassFingerprint(
+        "com.yadea.smartmoto.vehicle.lovacar.theme.StyleConfigMode", "java.lang.Enum", PUBLIC_FINAL or 0x4000,
+        fields = listOf(
+            FieldFingerprint("a", MODE_FACTORY, PUBLIC_STATIC_FINAL),
+            FieldFingerprint("d", STYLE_MODE, PUBLIC_STATIC_FINAL or 0x4000),
+        ),
+        methods = listOf(
+            MethodFingerprint("o", "()Ljava/lang/Integer;", PUBLIC_FINAL),
+            MethodFingerprint("p", "()Z", PUBLIC_FINAL),
+            MethodFingerprint("l", STYLE_PATH, PUBLIC_STATIC or 0x1000),
+        ),
+    )
+    val styleFactory = ClassFingerprint(
+        styleMode.name + "\$a", "java.lang.Object", PUBLIC_STATIC_FINAL,
+        methods = listOf(MethodFingerprint("c", "(IZ)$STYLE_MODE", PUBLIC_FINAL)),
+    )
+    val tabKeys = ClassFingerprint(
+        "ha3", "java.lang.Object", PUBLIC_FINAL,
+        fields = listOf(FieldFingerprint("a", "Lha3;", PUBLIC_STATIC_FINAL)),
+        methods = listOf(MethodFingerprint("a", "()$LIST", PUBLIC_FINAL), MethodFingerprint("b", "()$LIST", PUBLIC_FINAL)),
+    )
+    val styleMap = ClassFingerprint(
+        "fa1", "java.lang.Object", PUBLIC_FINAL,
+        methods = listOf(MethodFingerprint("e", "(Ljava/lang/String;)Llb6;", PUBLIC_FINAL)),
+    )
+    val styleEntry = ClassFingerprint(
+        "lb6", "java.lang.Object", PUBLIC_FINAL,
+        methods = listOf(MethodFingerprint("i", "()Lyi2;", PUBLIC_FINAL)),
+    )
+    val styleImage = ClassFingerprint(
+        "yi2", "java.lang.Object", PUBLIC_FINAL,
+        methods = listOf(MethodFingerprint("i", "()Ljava/lang/String;", PUBLIC_FINAL)),
     )
 
     val scanThemeAvailability = ClassFingerprint(

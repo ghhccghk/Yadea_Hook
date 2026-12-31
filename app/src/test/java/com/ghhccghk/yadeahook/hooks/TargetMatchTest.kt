@@ -1,10 +1,25 @@
 package com.ghhccghk.yadeahook.hooks
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Modifier
 
 class TargetMatchTest {
+    private class TabFixture(private val background: String)
+
+    @Test
+    fun verifiedPrivateTabFieldIsReadableWithoutExposingOtherFields() {
+        val type = TabFixture::class.java
+        val verified = ClassFingerprint(
+            type.name, Any::class.java.name, type.modifiers and CLASS_MODIFIER_MASK,
+            fields = listOf(FieldFingerprint("background", "Ljava/lang/String;", Modifier.PRIVATE or Modifier.FINAL)),
+        ).verify(type) as ClassVerifyResult.Success
+        val field = verified.verified.readableField("background", "Ljava/lang/String;")
+        assertEquals("light", field.get(TabFixture("light")))
+        assertTrue(runCatching { verified.verified.readableField("background", "I") }.isFailure)
+    }
+
     class Candidate(@JvmField val marker: String) {
         fun load(value: Int) = value.toString()
         fun load(value: Boolean) = value.toString()
